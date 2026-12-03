@@ -14,6 +14,9 @@ export interface AppSettings {
   pauseThreshold: number
   autoStart: boolean
   resumeDescription: string
+  ttsEnabled: boolean
+  ttsRate: number
+  ttsVoiceURI: string
 }
 
 // Load from environment variables if available
@@ -26,9 +29,12 @@ const DEFAULT_SETTINGS: AppSettings = {
   openaiModel: process.env.OPENAI_MODEL || process.env.VITE_OPENAI_MODEL || 'gpt-4o-mini',
   alwaysOnTop: true,
   windowOpacity: 1.0,
-  pauseThreshold: 1500,
+  pauseThreshold: 1000,
   autoStart: false,
-  resumeDescription: ''
+  resumeDescription: '',
+  ttsEnabled: true,
+  ttsRate: 1.15,
+  ttsVoiceURI: ''
 }
 
 export class SettingsManager {

@@ -1,5 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { useInterviewStore } from '../store/interviewStore'
+import {
+  beginSpeechStream,
+  finishSpeaking,
+  setSpeakingListener,
+  setSpeechOptions,
+  speakChunk,
+  stopSpeaking
+} from '../utils/tts'
 
 /**
  * This hook sets up IPC event listeners ONCE.
@@ -9,7 +17,8 @@ export function useInterviewEvents(): void {
   const {
     addTranscript,
     setCurrentTranscript,
-    setSpeaking,
+    setInterviewerSpeaking,
+    setIsSpeaking,
     setCurrentQuestion,
     updateCurrentAnswer,
     finalizeAnswer,
@@ -17,6 +26,19 @@ export function useInterviewEvents(): void {
     setCapturing,
     setSettings
   } = useInterviewStore()
+
+  useEffect(() => {
+    const state = useInterviewStore.getState()
+    setSpeechOptions(state.ttsVoiceURI, state.ttsRate)
+    setSpeakingListener(setIsSpeaking)
+    const unsubscribe = useInterviewStore.subscribe((nextState) => {
+      setSpeechOptions(nextState.ttsVoiceURI, nextState.ttsRate)
+    })
+    return () => {
+      unsubscribe()
+      setSpeakingListener(null)
+    }
+  }, [setIsSpeaking])
 
   // Use ref to ensure listeners are only set up once
   const listenersSetUp = useRef(false)
@@ -59,22 +81,27 @@ export function useInterviewEvents(): void {
     })
 
     const unsubSpeechStarted = window.api.onSpeechStarted(() => {
-      setSpeaking(true)
+      setInterviewerSpeaking(true)
     })
 
     const unsubUtteranceEnd = window.api.onUtteranceEnd(() => {
-      setSpeaking(false)
+      setInterviewerSpeaking(false)
     })
 
     const unsubQuestionDetected = window.api.onQuestionDetected((question) => {
+      stopSpeaking()
+      beginSpeechStream()
       setCurrentQuestion(question.text)
     })
 
     const unsubAnswerStream = window.api.onAnswerStream((chunk) => {
       updateCurrentAnswer(chunk)
+      const state = useInterviewStore.getState()
+      if (state.ttsEnabled) speakChunk(chunk)
     })
 
     const unsubAnswerComplete = window.api.onAnswerComplete(() => {
+      if (useInterviewStore.getState().ttsEnabled) finishSpeaking()
       finalizeAnswer()
     })
 
@@ -84,11 +111,14 @@ export function useInterviewEvents(): void {
     })
 
     const unsubAnswerError = window.api.onAnswerError((errorMsg) => {
+      stopSpeaking()
       setError(`Answer generation failed: ${errorMsg}`)
       finalizeAnswer()
     })
 
     const unsubQuestionDetectedFromImage = window.api.onQuestionDetectedFromImage((question) => {
+      stopSpeaking()
+      beginSpeechStream()
       console.log('Question detected from screenshot:', question.text)
       setCurrentQuestion(question.text)
     })
@@ -115,7 +145,7 @@ export function useInterviewEvents(): void {
   }, [
     addTranscript,
     setCurrentTranscript,
-    setSpeaking,
+    setInterviewerSpeaking,
     setCurrentQuestion,
     updateCurrentAnswer,
     finalizeAnswer,

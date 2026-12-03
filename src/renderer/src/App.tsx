@@ -7,12 +7,22 @@ import { StatusBar } from './components/StatusBar'
 import { TranscriptPanel } from './components/TranscriptPanel'
 import { useInterviewEvents } from './hooks/useInterviewEvents'
 import { useInterviewStore } from './store/interviewStore'
+import { stopSpeaking } from './utils/tts'
 
 function App(): React.JSX.Element {
   const { setShowSettings, settings, showHistory, setShowHistory } = useInterviewStore()
 
   // Set up IPC event listeners ONCE at the app level
   useInterviewEvents()
+
+  useEffect(() => {
+    const handleBeforeUnload = (): void => stopSpeaking()
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+      stopSpeaking()
+    }
+  }, [])
 
   // Check for API keys on mount
   useEffect(() => {

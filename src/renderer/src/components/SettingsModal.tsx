@@ -1,6 +1,7 @@
 import { AlertCircle, CheckCircle, Coffee, Eye, EyeOff, Loader2, Mic, Save, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AppSettings, useInterviewStore } from '../store/interviewStore'
+import { getAvailableVoices, subscribeToVoicesChanged } from '../utils/tts'
 
 interface ModelOption {
   id: string
@@ -24,7 +25,12 @@ export function SettingsModal(): React.ReactNode | null {
   const [models, setModels] = useState<ModelOption[]>([])
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState<string | null>(null)
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(getAvailableVoices)
   const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return subscribeToVoicesChanged(setVoices)
+  }, [])
 
   const [prevSettings, setPrevSettings] = useState(settings)
   if (settings !== prevSettings) {
@@ -103,7 +109,7 @@ export function SettingsModal(): React.ReactNode | null {
         openaiModel: localSettings.openaiModel || 'gpt-4o-mini'
       }
       const updatedSettings = await window.api.updateSettings(updatedLocalSettings)
-      setSettings(updatedSettings as AppSettings)
+      setSettings(updatedSettings)
       setSaveStatus('saved')
       setTimeout(() => {
         setSaveStatus('idle')
@@ -247,6 +253,41 @@ export function SettingsModal(): React.ReactNode | null {
             />
           </div>
 
+          {/* Text-to-speech settings */}
+          <div className="space-y-3">
+            <label className="block text-sm font-medium text-dark-200">Read-Aloud Voice</label>
+            <select
+              value={localSettings.ttsVoiceURI}
+              onChange={(e) => setLocalSettings({ ...localSettings, ttsVoiceURI: e.target.value })}
+              className="w-full px-3 py-2 bg-dark-800 border border-dark-600 rounded-lg text-sm text-dark-100 focus:outline-none focus:border-blue-500 transition-colors"
+            >
+              <option value="">System default</option>
+              {voices.map((voice) => (
+                <option key={voice.voiceURI} value={voice.voiceURI}>
+                  {voice.name} ({voice.lang})
+                </option>
+              ))}
+            </select>
+
+            <label className="block text-sm font-medium text-dark-200">
+              Speech Rate
+              <span className="ml-2 text-xs text-dark-400">
+                {localSettings.ttsRate.toFixed(2)}x
+              </span>
+            </label>
+            <input
+              type="range"
+              min="0.8"
+              max="1.5"
+              step="0.05"
+              value={localSettings.ttsRate}
+              onChange={(e) =>
+                setLocalSettings({ ...localSettings, ttsRate: Number(e.target.value) })
+              }
+              className="w-full accent-blue-500"
+            />
+          </div>
+
           {/* Pause Threshold */}
           <div className="space-y-2">
             <label className="block text-sm font-medium text-dark-200">
@@ -255,8 +296,8 @@ export function SettingsModal(): React.ReactNode | null {
             </label>
             <input
               type="range"
-              min="500"
-              max="3000"
+              min="800"
+              max="1500"
               step="100"
               value={localSettings.pauseThreshold}
               onChange={(e) =>
@@ -265,7 +306,7 @@ export function SettingsModal(): React.ReactNode | null {
               className="w-full accent-blue-500"
             />
             <p className="text-xs text-dark-500">
-              How long to wait detecting the question for transcription (Recommended : 1500ms)
+              Silence before question detection (800–1500ms; default 1000ms).
             </p>
           </div>
 

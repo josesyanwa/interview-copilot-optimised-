@@ -26,6 +26,9 @@ export interface AppSettings {
   pauseThreshold: number
   autoStart: boolean
   resumeDescription: string
+  ttsEnabled: boolean
+  ttsRate: number
+  ttsVoiceURI: string
 }
 
 export interface AudioSource {

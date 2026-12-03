@@ -31,6 +31,9 @@ export function initializeIpcHandlers(window: BrowserWindow): void {
 
   ipcMain.handle('update-settings', (_event, updates: Partial<AppSettings>) => {
     settingsManager?.updateSettings(updates)
+    if (updates.pauseThreshold !== undefined) {
+      whisperService?.setSilenceThreshold(updates.pauseThreshold)
+    }
 
     // Apply window settings immediately
     if (updates.alwaysOnTop !== undefined && mainWindow) {
@@ -102,7 +105,8 @@ export function initializeIpcHandlers(window: BrowserWindow): void {
       whisperService = new WhisperService({
         apiKey: settings.openaiApiKey,
         model: 'whisper-1',
-        language: 'en'
+        language: 'en',
+        silenceThresholdMs: settings.pauseThreshold
       })
 
       // Initialize OpenAI service for answer generation
@@ -225,11 +229,19 @@ export function initializeIpcHandlers(window: BrowserWindow): void {
       fetchWindowIcons: true
     })
 
-    return sources.map((source) => ({
-      id: source.id,
-      name: source.name,
-      thumbnail: source.thumbnail.toDataURL()
-    }))
+    return sources.map((source) => {
+      const sourceName = source.name.replace(/\s+/g, ' ').trim()
+      const name =
+        /\b(monitor|loopback)\b/i.test(sourceName) && !/^monitor of\b/i.test(sourceName)
+          ? `Monitor of ${sourceName}`
+          : sourceName
+
+      return {
+        id: source.id,
+        name,
+        thumbnail: source.thumbnail.toDataURL()
+      }
+    })
   })
 
   // Window control handlers

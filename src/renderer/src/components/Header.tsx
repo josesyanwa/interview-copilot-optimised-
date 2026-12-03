@@ -1,9 +1,31 @@
-import { History, MessageSquare, Mic, Minus, Pin, PinOff, Settings, X } from 'lucide-react'
+import {
+  History,
+  MessageSquare,
+  Mic,
+  Minus,
+  Pin,
+  PinOff,
+  Settings,
+  Square,
+  Volume2,
+  VolumeX,
+  X
+} from 'lucide-react'
+import { useCallback, useEffect } from 'react'
 import { useInterviewStore } from '../store/interviewStore'
+import { stopSpeaking } from '../utils/tts'
 
 export function Header(): React.JSX.Element {
-  const { settings, updateSettings, setShowSettings, showHistory, setShowHistory } =
-    useInterviewStore()
+  const {
+    settings,
+    ttsEnabled,
+    updateSettings,
+    setSettings,
+    setTtsEnabled,
+    setShowSettings,
+    showHistory,
+    setShowHistory
+  } = useInterviewStore()
 
   const isAlwaysOnTop = settings.alwaysOnTop
 
@@ -21,6 +43,30 @@ export function Header(): React.JSX.Element {
     updateSettings({ alwaysOnTop: newValue })
   }
 
+  const toggleAutoRead = useCallback(async (): Promise<void> => {
+    const enabled = !useInterviewStore.getState().ttsEnabled
+    setTtsEnabled(enabled)
+    if (!enabled) stopSpeaking()
+
+    try {
+      const savedSettings = await window.api.updateSettings({ ttsEnabled: enabled })
+      setSettings(savedSettings)
+    } catch (error) {
+      console.error('Failed to save Auto-Read setting:', error)
+    }
+  }, [setSettings, setTtsEnabled])
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent): void => {
+      if (event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        void toggleAutoRead()
+      }
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [toggleAutoRead])
+
   return (
     <header className="flex items-center justify-between px-4 py-1.5 bg-dark-900 border-b border-dark-700 select-none app-drag">
       <div className="flex items-center gap-2">
@@ -31,6 +77,28 @@ export function Header(): React.JSX.Element {
       </div>
 
       <div className="flex items-center gap-2 app-no-drag">
+        <button
+          onClick={() => void toggleAutoRead()}
+          className={`flex items-center gap-1 rounded px-2 py-1 text-xs transition-colors ${
+            ttsEnabled
+              ? 'text-blue-300 hover:bg-blue-500/10'
+              : 'text-dark-400 hover:bg-dark-700 hover:text-dark-200'
+          }`}
+          title={`Auto-Read ${ttsEnabled ? 'on' : 'off'} (Alt+S)`}
+          aria-pressed={ttsEnabled}
+        >
+          {ttsEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+          <span>Auto-Read</span>
+        </button>
+        <button
+          onClick={stopSpeaking}
+          className="flex items-center gap-1 rounded px-2 py-1 text-xs text-dark-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
+          title="Stop Speaking"
+        >
+          <Square size={12} />
+          <span>Stop Speaking</span>
+        </button>
+
         <button
           onClick={() => setShowHistory(!showHistory)}
           className={`p-1.5 rounded hover:bg-dark-700 transition-colors ${

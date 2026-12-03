@@ -23,13 +23,20 @@ export interface AppSettings {
   pauseThreshold: number
   autoStart: boolean
   resumeDescription: string
+  ttsEnabled: boolean
+  ttsRate: number
+  ttsVoiceURI: string
 }
 
 interface InterviewState {
   // Status
   isCapturing: boolean
   isConnected: boolean
+  isInterviewerSpeaking: boolean
   isSpeaking: boolean
+  ttsEnabled: boolean
+  ttsRate: number
+  ttsVoiceURI: string
   isGenerating: boolean
   isProcessingScreenshot: boolean
 
@@ -60,7 +67,9 @@ interface InterviewState {
   // Actions
   setCapturing: (isCapturing: boolean) => void
   setConnected: (isConnected: boolean) => void
-  setSpeaking: (isSpeaking: boolean) => void
+  setInterviewerSpeaking: (isSpeaking: boolean) => void
+  setIsSpeaking: (isSpeaking: boolean) => void
+  setTtsEnabled: (enabled: boolean) => void
   setGenerating: (isGenerating: boolean) => void
   setProcessingScreenshot: (processing: boolean) => void
 
@@ -94,16 +103,23 @@ const DEFAULT_SETTINGS: AppSettings = {
   openaiModel: 'gpt-4o-mini',
   alwaysOnTop: true,
   windowOpacity: 1.0,
-  pauseThreshold: 1500,
+  pauseThreshold: 1000,
   autoStart: false,
-  resumeDescription: ''
+  resumeDescription: '',
+  ttsEnabled: true,
+  ttsRate: 1.15,
+  ttsVoiceURI: ''
 }
 
 export const useInterviewStore = create<InterviewState>((set, get) => ({
   // Initial state
   isCapturing: false,
   isConnected: false,
+  isInterviewerSpeaking: false,
   isSpeaking: false,
+  ttsEnabled: DEFAULT_SETTINGS.ttsEnabled,
+  ttsRate: DEFAULT_SETTINGS.ttsRate,
+  ttsVoiceURI: DEFAULT_SETTINGS.ttsVoiceURI,
   isGenerating: false,
   isProcessingScreenshot: false,
 
@@ -127,7 +143,13 @@ export const useInterviewStore = create<InterviewState>((set, get) => ({
   // Actions
   setCapturing: (isCapturing) => set({ isCapturing }),
   setConnected: (isConnected) => set({ isConnected }),
-  setSpeaking: (isSpeaking) => set({ isSpeaking }),
+  setInterviewerSpeaking: (isInterviewerSpeaking) => set({ isInterviewerSpeaking }),
+  setIsSpeaking: (isSpeaking) => set({ isSpeaking }),
+  setTtsEnabled: (ttsEnabled) =>
+    set((state) => ({
+      ttsEnabled,
+      settings: { ...state.settings, ttsEnabled }
+    })),
   setGenerating: (isGenerating) => set({ isGenerating }),
   setProcessingScreenshot: (processing) => set({ isProcessingScreenshot: processing }),
 
@@ -184,12 +206,24 @@ export const useInterviewStore = create<InterviewState>((set, get) => ({
 
   clearAnswers: () => set({ answers: [], currentAnswer: '', currentQuestion: '' }),
 
-  setSettings: (settings) => set({ settings }),
+  setSettings: (settings) =>
+    set({
+      settings,
+      ttsEnabled: settings.ttsEnabled,
+      ttsRate: settings.ttsRate,
+      ttsVoiceURI: settings.ttsVoiceURI
+    }),
 
   updateSettings: (updates) =>
-    set((state) => ({
-      settings: { ...state.settings, ...updates }
-    })),
+    set((state) => {
+      const settings = { ...state.settings, ...updates }
+      return {
+        settings,
+        ttsEnabled: settings.ttsEnabled,
+        ttsRate: settings.ttsRate,
+        ttsVoiceURI: settings.ttsVoiceURI
+      }
+    }),
 
   setShowSettings: (show) => set({ showSettings: show }),
 

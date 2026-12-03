@@ -4,24 +4,31 @@ import { useInterview } from '../hooks/useInterview'
 export function StatusBar(): React.JSX.Element {
   const {
     isCapturing,
-    isSpeaking,
+    isInterviewerSpeaking,
     isGenerating,
     isProcessingScreenshot,
     error,
+    audioSource,
+    systemSources,
+    selectedSystemSourceId,
     startInterview,
     stopInterview,
     captureAndAnalyzeScreenshot,
     answers,
     currentAnswer,
-    clearHistory
+    clearHistory,
+    setAudioSource,
+    setSelectedSystemSourceId
   } = useInterview()
 
   const getStatusText = (): string => {
     if (error) return 'Error'
     if (isProcessingScreenshot) return 'Analyzing screenshot...'
     if (isGenerating) return 'Generating answer...'
-    if (isSpeaking) return 'Listening...'
-    if (isCapturing) return 'Listening to interviewer (System Audio)'
+    if (isInterviewerSpeaking) return 'Listening...'
+    if (isCapturing) {
+      return `Listening to interviewer (${audioSource === 'system' ? 'System Audio' : 'Microphone'})`
+    }
     return ''
   }
 
@@ -29,13 +36,13 @@ export function StatusBar(): React.JSX.Element {
     if (error) return 'text-red-400'
     if (isProcessingScreenshot) return 'text-orange-400'
     if (isGenerating) return 'text-purple-400'
-    if (isSpeaking) return 'text-green-400'
+    if (isInterviewerSpeaking) return 'text-green-400'
     if (isCapturing) return 'text-blue-400'
     return 'text-dark-400'
   }
 
   const handleStart = (): void => {
-    startInterview('system')
+    startInterview(audioSource, selectedSystemSourceId)
   }
 
   const hasContent = answers.length > 0 || currentAnswer
@@ -48,8 +55,10 @@ export function StatusBar(): React.JSX.Element {
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {isCapturing && (
             <div className="relative flex-shrink-0 animate-pulse">
-              <Volume2 className={`w-4 h-4 ${isSpeaking ? 'text-green-400' : 'text-blue-400'}`} />
-              {isSpeaking && (
+              <Volume2
+                className={`w-4 h-4 ${isInterviewerSpeaking ? 'text-green-400' : 'text-blue-400'}`}
+              />
+              {isInterviewerSpeaking && (
                 <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-green-400 rounded-full animate-ping" />
               )}
             </div>
@@ -66,6 +75,39 @@ export function StatusBar(): React.JSX.Element {
 
         {/* Action Buttons - Right */}
         <div className="flex items-center gap-2 flex-shrink-0">
+          <select
+            aria-label="Audio capture source"
+            value={audioSource}
+            onChange={(event) =>
+              setAudioSource(event.target.value === 'microphone' ? 'microphone' : 'system')
+            }
+            disabled={isCapturing}
+            className="max-w-28 px-2 py-1 bg-dark-800 border border-dark-700 rounded-md text-xs text-dark-300 disabled:opacity-60"
+          >
+            <option value="system">System audio</option>
+            <option value="microphone">Microphone</option>
+          </select>
+
+          {audioSource === 'system' && (
+            <select
+              aria-label="System audio device"
+              value={selectedSystemSourceId}
+              onChange={(event) => setSelectedSystemSourceId(event.target.value)}
+              disabled={isCapturing || systemSources.length === 0}
+              className="max-w-40 px-2 py-1 bg-dark-800 border border-dark-700 rounded-md text-xs text-dark-300 disabled:opacity-60"
+            >
+              {systemSources.length === 0 ? (
+                <option value="">No system sources</option>
+              ) : (
+                systemSources.map((source) => (
+                  <option key={source.id} value={source.id}>
+                    {source.name}
+                  </option>
+                ))
+              )}
+            </select>
+          )}
+
           {/* Secondary Action: Screenshot */}
           <button
             onClick={captureAndAnalyzeScreenshot}

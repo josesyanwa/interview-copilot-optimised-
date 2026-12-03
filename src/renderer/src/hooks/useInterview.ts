@@ -5,11 +5,12 @@ import {
   TranscriptEntry,
   useInterviewStore
 } from '../store/interviewStore'
-import { AudioSource, useAudioCapture } from './useAudioCapture'
+import { AudioSource, SystemAudioSource, useAudioCapture } from './useAudioCapture'
 
 export interface UseInterviewReturn {
   isCapturing: boolean
   isGenerating: boolean
+  isInterviewerSpeaking: boolean
   isSpeaking: boolean
   isProcessingScreenshot: boolean
   transcripts: TranscriptEntry[]
@@ -20,11 +21,14 @@ export interface UseInterviewReturn {
   settings: AppSettings
   error: string | null
   audioSource: AudioSource
+  systemSources: SystemAudioSource[]
+  selectedSystemSourceId: string
   isSessionActive: boolean
-  startInterview: (source?: AudioSource) => Promise<void>
+  startInterview: (source?: AudioSource, sourceId?: string) => Promise<void>
   stopInterview: () => Promise<void>
   clearHistory: () => Promise<void>
   setAudioSource: (source: AudioSource) => void
+  setSelectedSystemSourceId: (sourceId: string) => void
   captureAndAnalyzeScreenshot: () => Promise<void>
 }
 
@@ -36,6 +40,7 @@ export function useInterview(): UseInterviewReturn {
   const {
     isCapturing: storeCapturing,
     isGenerating,
+    isInterviewerSpeaking,
     isSpeaking,
     isProcessingScreenshot,
     transcripts,
@@ -56,19 +61,22 @@ export function useInterview(): UseInterviewReturn {
     isCapturing: audioCapturing,
     error: audioError,
     audioSource,
+    systemSources,
+    selectedSystemSourceId,
     startCapture: startAudioCapture,
     stopCapture: stopAudioCapture,
-    setAudioSource
+    setAudioSource,
+    setSelectedSystemSourceId
   } = useAudioCapture()
 
   // Sync audio capture state with store
   // This is handled in the component that calls startInterview
   const startInterview = useCallback(
-    async (source?: AudioSource) => {
+    async (source?: AudioSource, sourceId?: string) => {
       setError(null)
       clearAll()
       try {
-        await startAudioCapture(source || audioSource)
+        await startAudioCapture(source || audioSource, sourceId)
         setCapturing(true)
       } catch (err) {
         setCapturing(false)
@@ -128,6 +136,7 @@ export function useInterview(): UseInterviewReturn {
     // State
     isCapturing: storeCapturing || audioCapturing,
     isGenerating,
+    isInterviewerSpeaking,
     isSpeaking,
     isProcessingScreenshot,
     transcripts,
@@ -138,6 +147,8 @@ export function useInterview(): UseInterviewReturn {
     settings,
     error: error || audioError,
     audioSource,
+    systemSources,
+    selectedSystemSourceId,
     isSessionActive,
 
     // Actions
@@ -145,6 +156,7 @@ export function useInterview(): UseInterviewReturn {
     stopInterview,
     clearHistory,
     setAudioSource,
+    setSelectedSystemSourceId,
     captureAndAnalyzeScreenshot
   }
 }

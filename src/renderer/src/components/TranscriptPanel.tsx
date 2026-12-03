@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useInterview } from '../hooks/useInterview'
 
 export function TranscriptPanel(): React.JSX.Element {
-  const { transcripts, currentTranscript, isCapturing, isSpeaking } = useInterview()
+  const { transcripts, currentTranscript, isCapturing, isInterviewerSpeaking } = useInterview()
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export function TranscriptPanel(): React.JSX.Element {
             <span className="text-xs text-dark-500">({transcripts.length})</span>
           )}
         </div>
-        {isSpeaking && (
+        {isInterviewerSpeaking && (
           <div className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
             <span className="text-xs text-green-400">Speaking</span>

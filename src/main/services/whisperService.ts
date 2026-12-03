@@ -14,6 +14,7 @@ export interface WhisperConfig {
   apiKey: string
   model?: string
   language?: string
+  silenceThresholdMs?: number
 }
 
 export class WhisperService extends EventEmitter {
@@ -26,14 +27,15 @@ export class WhisperService extends EventEmitter {
   private lastAudioTime = 0
   private readonly SAMPLE_RATE = 16000
   private readonly BYTES_PER_SAMPLE = 2 // 16-bit audio
-  private readonly MIN_AUDIO_DURATION_MS = 1000 // Minimum 1.5 seconds of audio
-  private readonly SILENCE_THRESHOLD_MS = 1000 // 1.5 seconds of silence before processing
-  private readonly MAX_BUFFER_DURATION_MS = 20000 // Max 30 seconds before forced processing
+  private readonly MIN_AUDIO_DURATION_MS = 1000 // Minimum 1 second of audio
+  private silenceThresholdMs: number
+  private readonly MAX_BUFFER_DURATION_MS = 20000 // Max 20 seconds before forced processing
 
   constructor(config: WhisperConfig) {
     super()
     this.config = config
     this.client = new OpenAI({ apiKey: config.apiKey })
+    this.silenceThresholdMs = this.clampSilenceThreshold(config.silenceThresholdMs ?? 1000)
   }
 
   start(): void {
@@ -114,7 +116,7 @@ export class WhisperService extends EventEmitter {
     // 1. We have enough audio AND enough silence has passed
     // 2. OR buffer is getting too large (force process)
     const hasEnoughAudio = bufferDuration >= this.MIN_AUDIO_DURATION_MS
-    const hasSilence = timeSinceLastAudio >= this.SILENCE_THRESHOLD_MS
+    const hasSilence = timeSinceLastAudio >= this.silenceThresholdMs
     const bufferTooLarge = bufferDuration >= this.MAX_BUFFER_DURATION_MS
 
     if ((hasEnoughAudio && hasSilence) || bufferTooLarge) {
@@ -260,5 +262,13 @@ export class WhisperService extends EventEmitter {
 
   getIsRunning(): boolean {
     return this.isRunning
+  }
+
+  setSilenceThreshold(thresholdMs: number): void {
+    this.silenceThresholdMs = this.clampSilenceThreshold(thresholdMs)
+  }
+
+  private clampSilenceThreshold(thresholdMs: number): number {
+    return Math.max(800, Math.min(1500, thresholdMs))
   }
 }

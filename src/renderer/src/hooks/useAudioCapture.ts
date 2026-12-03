@@ -1,22 +1,77 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AudioCaptureService } from '../services/audioCapture'
+import { useInterviewStore } from '../store/interviewStore'
 
 export type AudioSource = 'microphone' | 'system'
+
+export interface SystemAudioSource {
+  id: string
+  name: string
+  thumbnail: string
+}
 
 interface UseAudioCaptureReturn {
   isCapturing: boolean
   error: string | null
   audioSource: AudioSource
+  systemSources: SystemAudioSource[]
+  selectedSystemSourceId: string
   startCapture: (source?: AudioSource, sourceId?: string) => Promise<void>
   stopCapture: () => Promise<void>
   setAudioSource: (source: AudioSource) => void
+  setSelectedSystemSourceId: (sourceId: string) => void
 }
 
 export function useAudioCapture(): UseAudioCaptureReturn {
   const [isCapturing, setIsCapturing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [audioSource, setAudioSource] = useState<AudioSource>('system')
+  const [systemSources, setSystemSources] = useState<SystemAudioSource[]>([])
+  const [selectedSystemSourceId, setSelectedSystemSourceId] = useState('')
   const audioServiceRef = useRef<AudioCaptureService | null>(null)
+  const activeSourceRef = useRef<AudioSource>('system')
+  const { isSpeaking, ttsEnabled } = useInterviewStore()
+
+  useEffect(() => {
+    audioServiceRef.current?.setMuted(
+      activeSourceRef.current === 'microphone' && ttsEnabled && isSpeaking
+    )
+  }, [isSpeaking, ttsEnabled])
+
+  useEffect(() => {
+    let active = true
+    window.api
+      .getAudioSources()
+      .then((sources) => {
+        if (!active) return
+        setSystemSources(sources)
+        const preferredSource = sources.find((source) =>
+          /entire screen|screen 1|^screen$/i.test(source.name)
+        )
+        setSelectedSystemSourceId(preferredSource?.id || sources[0]?.id || '')
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+        const message = err instanceof Error ? err.message : 'Failed to load system audio sources'
+        setError(message)
+        console.error('Failed to enumerate system audio sources:', err)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(
+    () => () => {
+      const audioService = audioServiceRef.current
+      audioServiceRef.current = null
+      if (audioService) {
+        void audioService.stop()
+        void window.api.stopCapture()
+      }
+    },
+    []
+  )
 
   const startCapture = useCallback(
     async (source: AudioSource = audioSource, sourceId?: string) => {
@@ -31,17 +86,20 @@ export function useAudioCapture(): UseAudioCaptureReturn {
           sampleRate: 16000,
           channelCount: 1
         })
+        activeSourceRef.current = source
+        audioServiceRef.current.setMuted(source === 'microphone' && ttsEnabled && isSpeaking)
 
         if (source === 'system') {
           // Get available audio sources
-          const sources = await window.api.getAudioSources()
+          const sources =
+            systemSources.length > 0 ? systemSources : await window.api.getAudioSources()
 
           if (sources.length === 0) {
             throw new Error('No audio sources available. Please share your screen first.')
           }
 
           // Use provided sourceId or find the best source
-          let targetSourceId = sourceId
+          let targetSourceId = sourceId || selectedSystemSourceId
 
           if (!targetSourceId) {
             // Try to find the entire screen source first
@@ -86,7 +144,7 @@ export function useAudioCapture(): UseAudioCaptureReturn {
         }
       }
     },
-    [audioSource]
+    [audioSource, isSpeaking, selectedSystemSourceId, systemSources, ttsEnabled]
   )
 
   const stopCapture = useCallback(async () => {
@@ -113,8 +171,11 @@ export function useAudioCapture(): UseAudioCaptureReturn {
     isCapturing,
     error,
     audioSource,
+    systemSources,
+    selectedSystemSourceId,
     startCapture,
     stopCapture,
-    setAudioSource
+    setAudioSource,
+    setSelectedSystemSourceId
   }
 }

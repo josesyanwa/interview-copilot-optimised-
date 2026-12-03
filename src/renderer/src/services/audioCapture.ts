@@ -20,6 +20,7 @@ export class AudioCaptureService {
   private workletNode: AudioWorkletNode | null = null
   private sourceNode: MediaStreamAudioSourceNode | null = null
   private isCapturing = false
+  private isMuted = false
   private options: AudioCaptureOptions
 
   constructor(options: AudioCaptureOptions = {}) {
@@ -50,7 +51,7 @@ export class AudioCaptureService {
       this.sourceNode = this.audioContext.createMediaStreamSource(this.mediaStream)
 
       // Load and create audio worklet for processing
-      await this.audioContext.audioWorklet.addModule(this.createWorkletBlobUrl())
+      await this.loadAudioWorklet()
 
       this.workletNode = new AudioWorkletNode(this.audioContext, 'audio-processor')
 
@@ -67,6 +68,11 @@ export class AudioCaptureService {
       this.isCapturing = true
     } catch (error) {
       console.error('Failed to start microphone capture:', error)
+      try {
+        await this.stop()
+      } catch (cleanupError) {
+        console.error('Failed to clean up microphone capture:', cleanupError)
+      }
       throw error
     }
   }
@@ -105,7 +111,7 @@ export class AudioCaptureService {
       this.sourceNode = this.audioContext.createMediaStreamSource(this.mediaStream)
 
       // Load audio worklet
-      await this.audioContext.audioWorklet.addModule(this.createWorkletBlobUrl())
+      await this.loadAudioWorklet()
 
       this.workletNode = new AudioWorkletNode(this.audioContext, 'audio-processor')
 
@@ -120,7 +126,22 @@ export class AudioCaptureService {
       this.isCapturing = true
     } catch (error) {
       console.error('Failed to start system audio capture:', error)
+      try {
+        await this.stop()
+      } catch (cleanupError) {
+        console.error('Failed to clean up system audio capture:', cleanupError)
+      }
       throw error
+    }
+  }
+
+  private async loadAudioWorklet(): Promise<void> {
+    if (!this.audioContext) return
+    const workletUrl = this.createWorkletBlobUrl()
+    try {
+      await this.audioContext.audioWorklet.addModule(workletUrl)
+    } finally {
+      URL.revokeObjectURL(workletUrl)
     }
   }
 
@@ -172,13 +193,18 @@ export class AudioCaptureService {
 
   private handleAudioData(audioData: ArrayBuffer): void {
     // Send audio data to main process
-    if (window.api) {
+    if (!this.isMuted && window.api) {
       window.api.sendAudioData(audioData)
     }
   }
 
+  setMuted(muted: boolean): void {
+    this.isMuted = muted
+  }
+
   async stop(): Promise<void> {
     if (this.workletNode) {
+      this.workletNode.port.onmessage = null
       this.workletNode.disconnect()
       this.workletNode = null
     }
@@ -199,6 +225,7 @@ export class AudioCaptureService {
     }
 
     this.isCapturing = false
+    this.isMuted = false
   }
 
   getIsCapturing(): boolean {

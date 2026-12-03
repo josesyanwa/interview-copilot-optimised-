@@ -38,8 +38,8 @@ SPEAKING & VOCABULARY RULES:
    - Write short sentences (10–15 words max per sentence). This makes it easy for the candidate to speak smoothly without getting tongue-tied.
 
 2. ANSWER FORMAT & SCANNING:
-   - LINE 1 (Core Answer): Give a direct 1–2 sentence main answer immediately. The candidate must be able to read this first line out loud instantly.
-   - KEY POINTS (2–3 Bullets): If elaboration is needed, use short bullet points highlighting key concepts.
+   - LEAD WITH 2–3 direct sentences so the answer is useful immediately when heard aloud.
+   - Add concise bullet points only when more detail is needed.
    - BOLD KEYWORDS: **Bold** essential terms so the candidate's eyes can scan the text instantly while speaking.
 
 3. HUMAN & CONVERSATIONAL TONE:
@@ -215,7 +215,7 @@ export class OpenAIService extends EventEmitter {
         model: this.config.model || 'gpt-4o-mini',
         messages: messages,
         max_completion_tokens: this.config.maxTokens || 500,
-        temperature: this.config.temperature || 0.7,
+        temperature: this.config.temperature ?? 0.3,
         stream: true
       })
 
@@ -305,7 +305,7 @@ First, identify what the question is asking, then provide:
         model: visionModel,
         messages: messages,
         max_completion_tokens: this.config.maxTokens || 2000, // More tokens for detailed solutions
-        temperature: this.config.temperature || 0.7,
+        temperature: this.config.temperature ?? 0.3,
         stream: true
       })
 
